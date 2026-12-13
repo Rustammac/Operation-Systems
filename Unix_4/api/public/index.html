@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Простые числа — распределённый подсчёт</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 30px auto; padding: 0 16px; }
+    form { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; margin-bottom: 20px; }
+    label { display: flex; flex-direction: column; font-size: 14px; gap: 4px; }
+    input { padding: 6px; width: 140px; }
+    button { padding: 8px 16px; cursor: pointer; }
+    #summary { font-size: 18px; margin: 16px 0; }
+    #error { color: #c00; }
+    table { border-collapse: collapse; width: 100%; font-size: 14px; }
+    th, td { border: 1px solid #ddd; padding: 4px 8px; text-align: right; }
+    th { background: #f3f3f3; }
+    td.worker { font-family: monospace; text-align: left; }
+    .queued { color: #999; }
+  </style>
+</head>
+<body>
+  <h1>Распределённый подсчёт простых чисел</h1>
+
+  <form id="form">
+    <label>От <input id="from" type="number" value="1" min="1"></label>
+    <label>До <input id="to" type="number" value="50000000" min="1"></label>
+    <label>Кусков <input id="chunks" type="number" value="50" min="1" max="1000"></label>
+    <button type="submit">Посчитать</button>
+  </form>
+
+  <div id="error"></div>
+  <div id="summary"></div>
+
+  <table>
+    <thead>
+      <tr><th>#</th><th>Диапазон</th><th>Работник</th><th>Найдено</th><th>Время, мс</th></tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+
+  <script>
+    let timer = null;
+
+    // Один и тот же ID работника — всегда один и тот же цвет
+    function colorFor(id) {
+      let h = 0;
+      for (const c of id) h = (h * 31 + c.charCodeAt(0)) % 360;
+      return `hsl(${h}, 70%, 85%)`;
+    }
+
+    function render(job) {
+      const workers = new Set(job.chunks.filter(c => c.worker).map(c => c.worker));
+      const status = job.finishedAt ? '✅ Готово' : '⏳ Считаем...';
+      document.getElementById('summary').innerHTML =
+        `${status} — кусков: ${job.doneChunks} / ${job.chunks.length}, ` +
+        `простых чисел: <b>${job.totalPrimes.toLocaleString('ru')}</b>, ` +
+        `время: <b>${(job.elapsedMs / 1000).toFixed(2)} с</b>, ` +
+        `работников участвовало: <b>${workers.size}</b>`;
+
+      document.getElementById('rows').innerHTML = job.chunks.map(c => c.status === 'done'
+        ? `<tr><td>${c.index}</td><td>${c.from}..${c.to}</td>
+             <td class="worker" style="background:${colorFor(c.worker)}">${c.worker}</td>
+             <td>${c.count}</td><td>${c.ms}</td></tr>`
+        : `<tr class="queued"><td>${c.index}</td><td>${c.from}..${c.to}</td>
+             <td class="worker">в очереди…</td><td></td><td></td></tr>`
+      ).join('');
+    }
+
+    async function poll(jobId) {
+      const res = await fetch(`/api/jobs/${jobId}`);
+      const job = await res.json();
+      render(job);
+      if (job.finishedAt) clearInterval(timer);
+    }
+
+    document.getElementById('form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      document.getElementById('error').textContent = '';
+      clearInterval(timer);
+
+      const body = {
+        from: Number(document.getElementById('from').value),
+        to: Number(document.getElementById('to').value),
+        chunks: Number(document.getElementById('chunks').value),
+      };
+      const res = await fetch('/api/jobs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        document.getElementById('error').textContent = data.error;
+        return;
+      }
+      timer = setInterval(() => poll(data.jobId), 300);
+    });
+  </script>
+</body>
+</html>

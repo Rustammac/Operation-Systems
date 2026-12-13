@@ -1,0 +1,9 @@
+{
+  "name": "primes-api",
+  "version": "1.0.0",
+  "main": "index.js",
+  "dependencies": {
+    "amqplib": "^0.10.4",
+    "express": "^5.1.0"
+  }
+}
