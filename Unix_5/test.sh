@@ -1,6 +1,5 @@
 #!/bin/bash
-# Тест модуля zeroblk. Запуск: sudo ./test.sh
-# (перед этим собрать модуль командой make)
+
 
 DEV=/dev/zeroblk
 SIZE_MB=64
@@ -42,9 +41,7 @@ echo "== 4. Чтение через кэш страниц: всё устройс
 if cmp -n "$SIZE" "$DEV" /dev/zero; then ok "все $SIZE байт - нули"; else bad "найдены ненулевые байты"; fi
 
 echo "== 5. Чтение после сброса кэша (запросы снова идут в драйвер) со смещением"
-# Сбрасываем кэш страниц устройства, чтобы чтение не взялось из памяти,
-# а дошло до zeroblk_queue_rq. (dd iflag=direct не используем: в Ubuntu 25.10+
-# dd - это uutils, и с O_DIRECT он падает с "Invalid input".)
+
 blockdev --flushbufs "$DEV"
 if dd if="$DEV" bs=4096 skip=1000 count=256 status=none | cmp -n $((4096*256)) - /dev/zero; then
 	ok "чтение 1 МиБ со смещением 4000 КиБ - нули"
