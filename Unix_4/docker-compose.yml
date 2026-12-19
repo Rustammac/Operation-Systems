@@ -30,6 +30,5 @@ services:
       RABBIT_URL: amqp://lab:lab@rabbitmq:5672
     depends_on:
       rabbitmq:
-        condition: service_healthy   # стартовать, когда healthcheck брокера зелёный
-    restart: unless-stopped          # если упал — перезапустить
-    # Важно: никаких ports: и container_name: — иначе --scale не сработает
+        condition: service_healthy
+    restart: unless-stopped
