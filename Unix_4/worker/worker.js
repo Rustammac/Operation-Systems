@@ -16,10 +16,13 @@ function isPrime(n) {
 
 function countPrimes(from, to) {
   let count = 0;
+  let largest = null;
   for (let n = from; n <= to; n++) {
-    if (isPrime(n)) count++;
+    if (isPrime(n)) 
+      count++;
+      largest = n;
   }
-  return count;
+  return { count, largest };
 }
 
 
@@ -53,7 +56,7 @@ async function main() {
     console.log(`[${WORKER_ID}] Взял кусок #${task.chunkIndex}: ${task.from}..${task.to}`);
 
     const started = Date.now();
-    const count = countPrimes(task.from, task.to);
+    const {count, largest} = countPrimes(task.from, task.to);
     const ms = Date.now() - started;
 
     const result = {
@@ -62,6 +65,7 @@ async function main() {
       from: task.from,
       to: task.to,
       count,
+      largest,
       worker: WORKER_ID,
       ms,
     };
