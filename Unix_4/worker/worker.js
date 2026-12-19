@@ -23,6 +23,7 @@ function countPrimes(from, to) {
       largest = n;
   }
   return { count, largest };
+  }
 }
 
 
