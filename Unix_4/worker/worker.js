@@ -1,13 +1,10 @@
 const amqp = require('amqplib');
 const os = require('os');
-
 const RABBIT_URL = process.env.RABBIT_URL || 'amqp://lab:lab@rabbitmq:5672';
 const TASKS_QUEUE = 'tasks';
 const RESULTS_QUEUE = 'results';
-
 const WORKER_ID = os.hostname();
 
-// Медленно — и это нам как раз и нужно, чтобы была видна нагрузка.
 function isPrime(n) {
   if (n < 2) return false;
   if (n % 2 === 0) return n === 2;
@@ -39,25 +36,18 @@ async function connectWithRetry() {
 
 async function main() {
   const conn = await connectWithRetry();
-  // Если связь с брокером оборвалась — просто падаем, Docker перезапустит контейнер.
   conn.on('close', () => { console.error('Соединение закрыто'); process.exit(1); });
 
   const ch = await conn.createChannel();
 
-  // assertQueue = "создай очередь, если её ещё нет".
-  // durable: true = очередь переживёт перезапуск RabbitMQ.
   await ch.assertQueue(TASKS_QUEUE, { durable: true });
   await ch.assertQueue(RESULTS_QUEUE, { durable: true });
-
-  // ВАЖНО: "не давай мне больше 1 неподтверждённой задачи за раз".
-  // Без этого RabbitMQ сразу раздаст все задачи поровну, не глядя на то,
-  // кто уже освободился (см. эксперимент в разделе 7).
   await ch.prefetch(1);
 
   console.log(`[${WORKER_ID}] Жду задачи в очереди "${TASKS_QUEUE}"...`);
 
   await ch.consume(TASKS_QUEUE, (msg) => {
-    if (msg === null) return; // очередь удалили
+    if (msg === null) return;
 
     const task = JSON.parse(msg.content.toString());
     console.log(`[${WORKER_ID}] Взял кусок #${task.chunkIndex}: ${task.from}..${task.to}`);
@@ -76,14 +66,11 @@ async function main() {
       ms,
     };
 
-    // Отправляем результат во вторую очередь...
     ch.sendToQueue(RESULTS_QUEUE, Buffer.from(JSON.stringify(result)), { persistent: true });
-    // ...и только ПОСЛЕ этого подтверждаем, что задача выполнена.
-    // Если worker умрёт до ack — RabbitMQ отдаст задачу другому.
     ch.ack(msg);
 
     console.log(`[${WORKER_ID}] Кусок #${task.chunkIndex} готов: ${count} простых за ${ms} мс`);
-  }, { noAck: false }); // noAck: false = подтверждаем вручную через ch.ack()
+  }, { noAck: false });
 }
 
 main().catch((err) => {
