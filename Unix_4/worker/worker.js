@@ -18,7 +18,7 @@ function countPrimes(from, to) {
   let count = 0;
   let largest = null;
   for (let n = from; n <= to; n++) {
-    if (isPrime(n)) 
+    if (isPrime(n)) {
       count++;
       largest = n;
   }
