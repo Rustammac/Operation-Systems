@@ -54,7 +54,7 @@
       document.getElementById('summary').innerHTML =
         `${status} — кусков: ${job.doneChunks} / ${job.chunks.length}, ` +
         `простых чисел: <b>${job.totalPrimes.toLocaleString('ru')}</b>, ` +
-        `простых больших чисел: <b>${job.largestPrime?.toLocaleString('ru')}</b>` +
+        `наибольшое простое: <b>${job.largestPrime?.toLocaleString('ru') ?? '-'}</b>,` +
         `время: <b>${(job.elapsedMs / 1000).toFixed(2)} с</b>, ` +
         `работников участвовало: <b>${workers.size}</b>`;
 
