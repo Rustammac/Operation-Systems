@@ -37,6 +37,9 @@ function handleResult(msg) {
       chunk.ms = r.ms;
       job.doneChunks++;
       job.totalPrimes += r.count;
+      if (r.largest > job.largestPrime) {
+        job.largestPrime = r.largest;
+      }
       if (job.doneChunks === job.chunks.length) {
         job.finishedAt = Date.now();
         console.log(`Задание ${job.id} готово: ${job.totalPrimes} простых`);
@@ -71,6 +74,7 @@ app.post('/api/jobs', (req, res) => {
     chunks: [],
     doneChunks: 0,
     totalPrimes: 0,
+     largestPrime: null,
     startedAt: Date.now(),
     finishedAt: null,
   };
