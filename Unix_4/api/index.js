@@ -8,8 +8,6 @@ const RABBIT_URL = process.env.RABBIT_URL || 'amqp://lab:lab@rabbitmq:5672';
 const TASKS_QUEUE = 'tasks';
 const RESULTS_QUEUE = 'results';
 
-// Все задания храним прямо в памяти процесса. Для лабы этого достаточно
-// (из-за этого API нельзя просто так реплицировать — см. вопросы к защите в GUIDE.md).
 const jobs = new Map();
 let channel;
 
@@ -24,7 +22,6 @@ async function connectWithRetry() {
   }
 }
 
-// ---------- Обработка результатов от worker'ов ----------
 function handleResult(msg) {
   if (msg === null) return;
   const r = JSON.parse(msg.content.toString());
@@ -32,8 +29,7 @@ function handleResult(msg) {
 
   if (job) {
     const chunk = job.chunks[r.chunkIndex];
-    // Защита от дублей: если worker упал после отправки результата, но до ack,
-    // задачу посчитают ещё раз и придёт второй результат. Второй раз не прибавляем.
+
     if (chunk && chunk.status !== 'done') {
       chunk.status = 'done';
       chunk.count = r.count;
@@ -60,7 +56,6 @@ app.post('/api/jobs', (req, res) => {
   const to = Number(req.body?.to);
   const chunks = Number(req.body?.chunks);
 
-  // Проверяем входные данные
   if (![from, to, chunks].every(Number.isInteger) || from < 1 || to < from || chunks < 1 || chunks > 1000) {
     return res.status(400).json({ error: 'Нужны целые from >= 1, to >= from и chunks от 1 до 1000' });
   }
@@ -81,7 +76,6 @@ app.post('/api/jobs', (req, res) => {
   };
   jobs.set(jobId, job);
 
-  // Режем диапазон на куски примерно одинакового размера
   const size = Math.ceil((to - from + 1) / chunks);
   for (let start = from, i = 0; start <= to; start += size, i++) {
     const end = Math.min(start + size - 1, to);
@@ -92,7 +86,7 @@ app.post('/api/jobs', (req, res) => {
   }
 
   console.log(`Новое задание ${jobId}: ${from}..${to}, кусков: ${job.chunks.length}`);
-  res.status(202).json({ jobId, chunks: job.chunks.length }); // 202 Accepted = "принято в работу"
+  res.status(202).json({ jobId, chunks: job.chunks.length });
 });
 
 app.get('/api/jobs/:id', (req, res) => {
@@ -103,7 +97,6 @@ app.get('/api/jobs/:id', (req, res) => {
   res.json({ ...job, elapsedMs });
 });
 
-// ---------- Запуск ----------
 async function main() {
   const conn = await connectWithRetry();
   conn.on('close', () => { console.error('Соединение с RabbitMQ закрыто'); process.exit(1); });
