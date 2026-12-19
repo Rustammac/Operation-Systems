@@ -1,17 +1,3 @@
-// SPDX-License-Identifier: GPL-2.0
-/*
- * zeroblk - блочное устройство, имитирующее /dev/zero.
- *
- * Устройство обслуживает только чтение: любой запрос на чтение
- * заполняет предоставленный буфер нулями. Запись запрещена
- * (диск помечен read-only, а запросы на запись завершаются ошибкой).
- *
- * Режим работы: синхронный. Запрос полностью обрабатывается и
- * завершается прямо внутри callback'а queue_rq, без отложенной работы.
- *
- * Поддерживаемые ядра: 6.0+ (проверено по API для 6.8 и 6.9+).
- */
-
 #include <linux/module.h>
 #include <linux/kernel.h>
 #include <linux/init.h>
@@ -35,20 +21,13 @@ struct zeroblk_dev {
 	struct blk_mq_tag_set tag_set;
 	struct gendisk *disk;
 
-	/* Статистика для наглядности (выводится при выгрузке) */
-	atomic64_t reads;        /* обработано запросов чтения   */
-	atomic64_t bytes_zeroed; /* сколько байт заполнено нулями */
-	atomic64_t rejected;     /* отклонённых запросов (запись и пр.) */
+	atomic64_t reads; 
+	atomic64_t bytes_zeroed; 
+	atomic64_t rejected;     
 };
 
 static struct zeroblk_dev zb;
 
-/*
- * Заполняет нулями все сегменты запроса.
- * Запрос (request) состоит из одного или нескольких bio, каждый bio -
- * из сегментов bio_vec (страница + смещение + длина).
- * rq_for_each_segment обходит все сегменты всех bio запроса.
- */
 static unsigned int zeroblk_fill_zeros(struct request *rq)
 {
 	struct req_iterator iter;
@@ -63,10 +42,6 @@ static unsigned int zeroblk_fill_zeros(struct request *rq)
 	return total;
 }
 
-/*
- * Главный обработчик: блочный слой вызывает его для каждого запроса.
- * Синхронный режим - запрос завершается (blk_mq_end_request) здесь же.
- */
 static blk_status_t zeroblk_queue_rq(struct blk_mq_hw_ctx *hctx,
 				     const struct blk_mq_queue_data *bd)
 {
