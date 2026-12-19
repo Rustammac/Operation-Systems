@@ -1,31 +1,31 @@
 services:
   rabbitmq:
-    image: rabbitmq:4-management   # "-management" = с веб-панелью управления
+    image: rabbitmq:4-management
     environment:
       RABBITMQ_DEFAULT_USER: lab
       RABBITMQ_DEFAULT_PASS: lab
     ports:
-      - "15672:15672"              # веб-панель: http://localhost:15672
+      - "15672:15672"
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 5s
       timeout: 5s
       retries: 12
-    restart: unless-stopped        # поднимать брокер после перезагрузки/падения
+    restart: unless-stopped
 
   api:
     build: ./api
     environment:
       RABBIT_URL: amqp://lab:lab@rabbitmq:5672
     ports:
-      - "3000:3000"                  # http://localhost:3000
+      - "3000:3000"
     depends_on:
       rabbitmq:
         condition: service_healthy
     restart: unless-stopped
 
   worker:
-    build: ./worker                  # собрать образ из папки worker
+    build: ./worker
     environment:
       RABBIT_URL: amqp://lab:lab@rabbitmq:5672
     depends_on:
